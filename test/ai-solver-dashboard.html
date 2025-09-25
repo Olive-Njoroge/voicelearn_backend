@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Math Solver & Logger Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        .result {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            min-height: 60px;
+        }
+
+        .logs-container {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .log-item {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .correct { border-left-color: #28a745; }
+        .incorrect { border-left-color: #dc3545; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .loading {
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧮 AI Math Solver & Database Logger</h1>
+            <p>Solve math problems and view student interaction logs</p>
+        </div>
+
+        <div class="grid">
+            <!-- AI Math Solver -->
+            <div class="card">
+                <h2>🤖 AI Math Solver</h2>
+                <div class="input-group">
+                    <label for="mathQuestion">Enter Math Problem:</label>
+                    <input type="text" id="mathQuestion" placeholder="e.g., 144 ÷ 12 or 15 × 8" value="24 ÷ 6">
+                </div>
+                <button onclick="solveProblem()">Solve Problem</button>
+                <div id="solveResult" class="result">
+                    <div class="loading">Enter a math problem and click solve...</div>
+                </div>
+
+                <h3 style="margin-top: 25px;">📊 Generate New Question</h3>
+                <div class="input-group">
+                    <label for="questionLevel">Difficulty Level (1-10):</label>
+                    <select id="questionLevel">
+                        <option value="1">Level 1 - Basic (1+2)</option>
+                        <option value="3">Level 3 - Easy (12+8)</option>
+                        <option value="5" selected>Level 5 - Medium (15×4)</option>
+                        <option value="7">Level 7 - Hard (144÷12)</option>
+                        <option value="10">Level 10 - Expert</option>
+                    </select>
+                </div>
+                <button onclick="generateQuestion()">Generate Question</button>
+                <div id="generateResult" class="result">
+                    <div class="loading">Click generate to create a new question...</div>
+                </div>
+            </div>
+
+            <!-- Interaction Logs -->
+            <div class="card">
+                <h2>📋 Student Interaction Logs</h2>
+                <button onclick="loadLogs()">Refresh Logs</button>
+                
+                <div id="statsContainer" class="stats" style="margin-top: 15px;">
+                    <!-- Stats will be loaded here -->
+                </div>
+
+                <div id="logsContainer" class="logs-container">
+                    <div class="loading">Click refresh to load interaction logs...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Stats -->
+        <div class="card">
+            <h2>📈 System Statistics</h2>
+            <button onclick="loadStats()">Load System Stats</button>
+            <div id="systemStats" class="result">
+                <div class="loading">Click to load system statistics...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+
+        async function solveProblem() {
+            const question = document.getElementById('mathQuestion').value;
+            const resultDiv = document.getElementById('solveResult');
+            
+            if (!question.trim()) {
+                resultDiv.innerHTML = '<div style="color: red;">Please enter a math problem</div>';
+                return;
+            }
+
+            resultDiv.innerHTML = '<div class="loading">Solving...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/ai/solve`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question.trim() })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div style="color: #28a745; font-weight: bold;">✅ Solution Found!</div>
+                        <div><strong>Question:</strong> ${data.data.question}</div>
+                        <div><strong>Answer:</strong> ${data.data.answer}</div>
+                        <div><strong>Solution:</strong> ${data.data.solution}</div>
+                        <div style="color: #6c757d; font-size: 14px; margin-top: 10px;">AI Response: ${data.data.aiResponse}</div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div style="color: red;">❌ ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div style="color: red;">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        async function generateQuestion() {
+            const level = document.getElementById('questionLevel').value;
+            const resultDiv = document.getElementById('generateResult');
+
+            resultDiv.innerHTML = '<div class="loading">Generating question...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/ai/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ level: parseInt(level) })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div style="color: #28a745; font-weight: bold;">✅ Question Generated!</div>
+                        <div><strong>Question:</strong> ${data.data.question}</div>
+                        <div><strong>Answer:</strong> ${data.data.answer}</div>
+                        <div><strong>Level:</strong> ${data.data.level}</div>
+                        <button onclick="document.getElementById('mathQuestion').value = '${data.data.question}'; solveProblem();">Test This Question</button>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div style="color: red;">❌ ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div style="color: red;">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        async function loadLogs() {
+            const container = document.getElementById('logsContainer');
+            const statsContainer = document.getElementById('statsContainer');
+            
+            container.innerHTML = '<div class="loading">Loading logs...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/students/logs/interactions?limit=20`);
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update stats
+                    statsContainer.innerHTML = `
+                        <div class="stat-card">
+                            <div style="font-size: 24px; font-weight: bold;">${data.summary.totalInteractions}</div>
+                            <div>Total Interactions</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="font-size: 24px; font-weight: bold;">${data.summary.correctAnswers}</div>
+                            <div>Correct Answers</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="font-size: 24px; font-weight: bold;">${data.summary.incorrectAnswers}</div>
+                            <div>Incorrect Answers</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="font-size: 24px; font-weight: bold;">${data.summary.uniqueStudents}</div>
+                            <div>Unique Students</div>
+                        </div>
+                    `;
+
+                    // Update logs
+                    if (data.logs.length > 0) {
+                        const logsHtml = data.logs.map(log => `
+                            <div class="log-item ${log.status}">
+                                <div><strong>${log.studentName || log.studentPhone}</strong> - ${new Date(log.timestamp).toLocaleString()}</div>
+                                <div><strong>Q:</strong> ${log.question}</div>
+                                <div><strong>Student Answer:</strong> ${log.studentAnswer} | <strong>Correct:</strong> ${log.correctAnswer}</div>
+                                <div><span style="color: ${log.status === 'correct' ? '#28a745' : '#dc3545'}; font-weight: bold;">${log.status.toUpperCase()}</span> - Level ${log.studentLevel}</div>
+                            </div>
+                        `).join('');
+                        container.innerHTML = logsHtml;
+                    } else {
+                        container.innerHTML = '<div class="loading">No interaction logs found yet</div>';
+                    }
+                } else {
+                    container.innerHTML = `<div style="color: red;">❌ ${data.error}</div>`;
+                }
+            } catch (error) {
+                container.innerHTML = `<div style="color: red;">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        async function loadStats() {
+            const container = document.getElementById('systemStats');
+            container.innerHTML = '<div class="loading">Loading system stats...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/students/stats/overview`);
+                const data = await response.json();
+
+                if (data.success) {
+                    container.innerHTML = `
+                        <div class="stats">
+                            <div class="stat-card">
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.totalStudents}</div>
+                                <div>Total Students</div>
+                            </div>
+                            <div class="stat-card">
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.activeStudents}</div>
+                                <div>Active Students</div>
+                            </div>
+                            <div class="stat-card">
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.overallSuccessRate}%</div>
+                                <div>Success Rate</div>
+                            </div>
+                            <div class="stat-card">
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.totalQuestions}</div>
+                                <div>Total Questions</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <h3>Level Distribution:</h3>
+                            <div>Beginner: ${data.stats.levelDistribution.beginner} students</div>
+                            <div>Intermediate: ${data.stats.levelDistribution.intermediate} students</div>
+                            <div>Advanced: ${data.stats.levelDistribution.advanced} students</div>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `<div style="color: red;">❌ ${data.error}</div>`;
+                }
+            } catch (error) {
+                container.innerHTML = `<div style="color: red;">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        // Load logs automatically when page loads
+        window.addEventListener('load', () => {
+            loadLogs();
+            loadStats();
+        });
+
+        // Auto-refresh logs every 30 seconds
+        setInterval(() => {
+            loadLogs();
+        }, 30000);
+    </script>
+</body>
+</html>

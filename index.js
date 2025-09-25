@@ -6,6 +6,7 @@ import connectDB from "./config/db.js";
 import smsRoutes from "./routes/sms.js";
 // import voiceRoutes from "./routes/voice.js"; // Temporarily disabled for testing
 import studentRoutes from "./routes/students.js";
+import aiRoutes from "./routes/ai.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { validateEnvironmentVariables } from "./utils/validation.js";
 
@@ -36,6 +37,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/sms", smsRoutes);
 // app.use("/api/voice", voiceRoutes); // Temporarily disabled for testing
 app.use("/api/students", studentRoutes);
+app.use("/api/ai", aiRoutes);
 
 // Health check route
 app.get("/", (req, res) => {
@@ -45,6 +47,16 @@ app.get("/", (req, res) => {
 // Serve connection test page
 app.get("/test", (req, res) => {
   res.sendFile(path.join(process.cwd(), "test", "connection-test.html"));
+});
+
+// Serve AI solver dashboard
+app.get("/test/ai-solver-dashboard.html", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "test", "ai-solver-dashboard.html"));
+});
+
+// Serve teacher dashboard
+app.get("/dashboard", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "test", "teacher-dashboard.html"));
 });
 
 // Error handling middleware
