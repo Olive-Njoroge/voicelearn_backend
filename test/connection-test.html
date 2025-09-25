@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Frontend-Backend Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .loading { background: #e2e3e5; color: #495057; border: 1px solid #d6d8db; }
+    </style>
+</head>
+<body>
+    <h1>🔗 Frontend-Backend Connection Test</h1>
+    
+    <div id="backend-status" class="status loading">⏳ Testing backend connection...</div>
+    <div id="students-data" class="status loading">⏳ Fetching students data...</div>
+    <div id="stats-data" class="status loading">⏳ Fetching stats...</div>
+    
+    <h2>📊 Live Student Data:</h2>
+    <div id="student-list"></div>
+    
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+        
+        async function testBackendConnection() {
+            try {
+                const response = await fetch(`${API_BASE}/students`);
+                if (response.ok) {
+                    document.getElementById('backend-status').className = 'status success';
+                    document.getElementById('backend-status').textContent = '✅ Backend connected successfully!';
+                    return true;
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                document.getElementById('backend-status').className = 'status error';
+                document.getElementById('backend-status').textContent = `❌ Backend connection failed: ${error.message}`;
+                return false;
+            }
+        }
+        
+        async function fetchStudents() {
+            try {
+                const response = await fetch(`${API_BASE}/students`);
+                const data = await response.json();
+                
+                document.getElementById('students-data').className = 'status success';
+                document.getElementById('students-data').textContent = `✅ Found ${data.totalStudents} students in database`;
+                
+                // Display student data
+                const studentList = document.getElementById('student-list');
+                studentList.innerHTML = data.students.map(student => `
+                    <div style="border: 1px solid #ddd; padding: 10px; margin: 10px 0; border-radius: 5px;">
+                        <strong>📱 ${student.phone}</strong><br>
+                        Level: ${student.level} | Success Rate: ${student.successRate}%<br>
+                        Questions Attempted: ${student.totalAttempted} | Correct: ${student.totalCorrect}<br>
+                        Last Active: ${new Date(student.lastActive).toLocaleString()}
+                    </div>
+                `).join('');
+                
+            } catch (error) {
+                document.getElementById('students-data').className = 'status error';
+                document.getElementById('students-data').textContent = `❌ Failed to fetch students: ${error.message}`;
+            }
+        }
+        
+        async function fetchStats() {
+            try {
+                const response = await fetch(`${API_BASE}/students/stats/overview`);
+                const data = await response.json();
+                
+                document.getElementById('stats-data').className = 'status success';
+                document.getElementById('stats-data').innerHTML = `
+                    ✅ Stats loaded:<br>
+                    • Total Students: ${data.stats.totalStudents}<br>
+                    • Active Students: ${data.stats.activeStudents}<br>
+                    • Overall Success Rate: ${data.stats.overallSuccessRate}%<br>
+                    • Total Questions: ${data.stats.totalQuestions}
+                `;
+                
+            } catch (error) {
+                document.getElementById('stats-data').className = 'status error';
+                document.getElementById('stats-data').textContent = `❌ Failed to fetch stats: ${error.message}`;
+            }
+        }
+        
+        // Run tests
+        async function runTests() {
+            const backendOk = await testBackendConnection();
+            if (backendOk) {
+                await Promise.all([fetchStudents(), fetchStats()]);
+            }
+        }
+        
+        runTests();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(runTests, 30000);
+    </script>
+</body>
+</html>

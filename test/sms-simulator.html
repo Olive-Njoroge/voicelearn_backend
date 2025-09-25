@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Buddy SMS Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #4CAF50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin-bottom: 10px;
+        }
+        
+        .phone-simulator {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            min-height: 500px;
+        }
+        
+        .student-side, .teacher-side {
+            padding: 20px;
+        }
+        
+        .student-side {
+            background: #f5f5f5;
+            border-right: 2px solid #ddd;
+        }
+        
+        .teacher-side {
+            background: #fafafa;
+        }
+        
+        .side-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .chat-area {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: white;
+        }
+        
+        .message {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            max-width: 80%;
+        }
+        
+        .student-message {
+            background: #DCF8C6;
+            margin-left: auto;
+            text-align: right;
+        }
+        
+        .teacher-message {
+            background: #E3F2FD;
+            margin-right: auto;
+        }
+        
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .input-area input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+        }
+        
+        .input-area input:focus {
+            border-color: #4CAF50;
+        }
+        
+        .send-btn {
+            padding: 12px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .send-btn:hover {
+            background: #45a049;
+        }
+        
+        .info-panel {
+            background: #f0f8ff;
+            border: 1px solid #b6d7ff;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .status {
+            font-size: 14px;
+            color: #666;
+            margin-top: 10px;
+        }
+        
+        .phone-number {
+            font-family: monospace;
+            background: #e8e8e8;
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 768px) {
+            .phone-simulator {
+                grid-template-columns: 1fr;
+            }
+            .student-side {
+                border-right: none;
+                border-bottom: 2px solid #ddd;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Math Buddy SMS Simulator</h1>
+            <p>Test your AI-powered math tutoring SMS bot</p>
+        </div>
+        
+        <div class="phone-simulator">
+            <div class="student-side">
+                <div class="side-title">📱 Student Phone</div>
+                <div class="info-panel">
+                    <strong>Phone:</strong> <span class="phone-number">+254712345678</span><br>
+                    <strong>Status:</strong> <span id="studentStatus">Ready to learn!</span>
+                </div>
+                <div class="chat-area" id="studentChat">
+                    <div class="message teacher-message">
+                        Welcome to Math Buddy! 🎓 Let's start with: 2 + 3 = ?
+                    </div>
+                </div>
+                <div class="input-area">
+                    <input type="text" id="studentInput" placeholder="Type your answer..." maxlength="160">
+                    <button class="send-btn" onclick="sendStudentMessage()">Send</button>
+                </div>
+                <div class="status" id="studentInfo">
+                    💡 Type your math answer and press Send
+                </div>
+            </div>
+            
+            <div class="teacher-side">
+                <div class="side-title">🎓 Math Buddy AI</div>
+                <div class="info-panel">
+                    <strong>Server:</strong> <span id="serverStatus">Checking...</span><br>
+                    <strong>AI Mode:</strong> <span id="aiMode">Fallback (No Gemini API)</span>
+                </div>
+                <div class="chat-area" id="teacherChat">
+                    <div class="message student-message">
+                        System: Math Buddy initialized
+                    </div>
+                </div>
+                <div class="input-area">
+                    <input type="text" id="teacherInput" placeholder="Manual message (optional)..." maxlength="160">
+                    <button class="send-btn" onclick="sendTeacherMessage()">Send</button>
+                </div>
+                <div class="status" id="teacherInfo">
+                    🤖 AI will respond automatically to student messages
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let messageCount = 0;
+
+        // Check if server is running
+        async function checkServer() {
+            try {
+                const response = await fetch('http://localhost:3000/');
+                if (response.ok) {
+                    document.getElementById('serverStatus').textContent = 'Connected ✅';
+                    document.getElementById('serverStatus').style.color = 'green';
+                } else {
+                    throw new Error('Server not responding');
+                }
+            } catch (error) {
+                document.getElementById('serverStatus').textContent = 'Disconnected ❌';
+                document.getElementById('serverStatus').style.color = 'red';
+            }
+        }
+
+        // Send student message
+        async function sendStudentMessage() {
+            const input = document.getElementById('studentInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            // Add to student chat
+            addMessage('studentChat', message, 'student-message');
+            input.value = '';
+            
+            // Update status
+            document.getElementById('studentStatus').textContent = 'Sending...';
+            
+            try {
+                // Send to webhook
+                const response = await fetch('http://localhost:3000/api/sms/webhook', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        from: '+254712345678',
+                        text: message,
+                        to: '20880',
+                        id: `msg_${Date.now()}`,
+                        date: new Date().toISOString()
+                    })
+                });
+
+                if (response.ok) {
+                    document.getElementById('studentStatus').textContent = 'Message sent ✅';
+                    // The teacher response will come through the webhook processing
+                    simulateTeacherResponse(message);
+                } else {
+                    throw new Error('Failed to send message');
+                }
+            } catch (error) {
+                document.getElementById('studentStatus').textContent = 'Send failed ❌';
+                addMessage('teacherChat', 'Error: Could not process message', 'teacher-message');
+            }
+        }
+
+        // Simulate teacher response (since we can't easily capture the actual SMS response)
+        function simulateTeacherResponse(studentAnswer) {
+            setTimeout(async () => {
+                let response;
+                
+                // Simple simulation of AI logic
+                if (studentAnswer.toLowerCase().trim() === '5') {
+                    response = "✅ Great job! 🎉\n\nNext: 7 + 4 = ?";
+                } else if (studentAnswer.toLowerCase().trim() === '11') {
+                    response = "✅ Excellent! 🎉\n\nNext: 12 × 3 = ?";
+                } else if (studentAnswer.toLowerCase().trim() === '36') {
+                    response = "✅ Perfect! 🎉\n\nNext: 15 ÷ 3 = ?";
+                } else if (studentAnswer.toLowerCase().trim() === '5') {
+                    response = "✅ Amazing! 🎉\n\nNext: 8 + 6 = ?";
+                } else {
+                    // Wrong answer simulation
+                    if (messageCount === 0) {
+                        response = "❌ Not quite. The answer is 5. Try again!\n\nTry this: 4 + 2 = ?";
+                    } else {
+                        response = "❌ Keep trying! Think step by step.\n\nLet's try: 3 + 2 = ?";
+                    }
+                }
+                
+                addMessage('studentChat', response, 'teacher-message');
+                addMessage('teacherChat', `Sent: ${response}`, 'student-message');
+                
+                messageCount++;
+                document.getElementById('studentStatus').textContent = 'Ready for next answer!';
+            }, 1500);
+        }
+
+        // Send manual teacher message
+        function sendTeacherMessage() {
+            const input = document.getElementById('teacherInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            addMessage('teacherChat', `Manual: ${message}`, 'student-message');
+            addMessage('studentChat', message, 'teacher-message');
+            input.value = '';
+        }
+
+        // Add message to chat
+        function addMessage(chatId, message, className) {
+            const chat = document.getElementById(chatId);
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${className}`;
+            messageDiv.textContent = message;
+            chat.appendChild(messageDiv);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // Enter key support
+        document.getElementById('studentInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendStudentMessage();
+            }
+        });
+
+        document.getElementById('teacherInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendTeacherMessage();
+            }
+        });
+
+        // Initialize
+        checkServer();
+        
+        // Check server status every 30 seconds
+        setInterval(checkServer, 30000);
+    </script>
+</body>
+</html>
