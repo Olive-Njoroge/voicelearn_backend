@@ -15,7 +15,7 @@ const historySchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["correct", "wrong"],
+    enum: ["correct", "incorrect"],
     required: true
   },
   timestamp: {

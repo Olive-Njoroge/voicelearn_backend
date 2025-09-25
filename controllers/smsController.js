@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Student from "../models/student.js";
 import { sendSMS } from "../utils/africasTalking.js";
 import { generateMathResponse, generateMathQuestion } from "../services/geminiService.js";
@@ -5,13 +6,44 @@ import { validatePhoneNumber, sanitizeInput } from "../utils/validation.js";
 
 export const handleIncomingSMS = async (req, res) => {
   try {
-    console.log("🚀 SMS WEBHOOK HIT! Request body:", req.body);
-    const { from, text } = req.body;
+    // Log EVERYTHING to debug the real SMS format
+    console.log("\n" + "=".repeat(50));
+    console.log("🚀 INCOMING SMS WEBHOOK!");
+    console.log("📅 Timestamp:", new Date().toISOString());
+    console.log("📋 Headers:", JSON.stringify(req.headers, null, 2));
+    console.log("📦 Raw Body:", JSON.stringify(req.body, null, 2));
+    console.log("🔍 Body Keys:", Object.keys(req.body || {}));
+    console.log("📝 Method:", req.method);
+    console.log("🌐 URL:", req.url);
+    console.log("=".repeat(50));
+    
+    // Africa's Talking might send different field names - try all possibilities
+    const from = req.body.from || req.body.phoneNumber || req.body.sender || req.body.number;
+    const text = req.body.text || req.body.message || req.body.content || req.body.msg;
+    
+    console.log("🔍 Extracted - From:", from, "Text:", text);
     
     // Validate input
     if (!from || !text) {
       console.log("Missing required fields - from:", from, "text:", text);
       return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    // Check MongoDB connection and retry if needed
+    if (mongoose.connection.readyState !== 1) {
+      console.error("❌ MongoDB not connected. State:", mongoose.connection.readyState);
+      console.log("🔄 Attempting to reconnect...");
+      
+      try {
+        // Try to reconnect
+        const connectDB = (await import("../config/db.js")).default;
+        await connectDB();
+        console.log("✅ Reconnected to MongoDB");
+      } catch (reconnectError) {
+        console.error("❌ Failed to reconnect:", reconnectError.message);
+        await sendSMS(from, "System temporarily unavailable. Please try again in a moment.");
+        return res.status(503).json({ error: "Database not available" });
+      }
     }
 
     const phoneNumber = validatePhoneNumber(from);
@@ -105,15 +137,19 @@ const processStudentAnswer = async (student, studentAnswer, phoneNumber) => {
       return;
     }
 
-    // Get AI response
+    // Get AI response with improved error handling
     const aiResponse = await generateMathResponse(
       studentAnswer,
       student.level,
       lastQ.question
     );
 
-    // Check if answer is correct (simple comparison)
-    const isCorrect = studentAnswer.toLowerCase().trim() === lastQ.answer.toLowerCase().trim();
+    // Check if answer is correct (with better type checking)
+    const answerStr = String(studentAnswer || '').trim();
+    const correctStr = String(lastQ.answer || '').trim();
+    const isCorrect = answerStr.toLowerCase() === correctStr.toLowerCase() ||
+                     (!isNaN(parseFloat(answerStr)) && !isNaN(parseFloat(correctStr)) && 
+                      Math.abs(parseFloat(answerStr) - parseFloat(correctStr)) < 0.01);
 
     // Update student statistics
     student.totalAttempted += 1;
@@ -127,29 +163,37 @@ const processStudentAnswer = async (student, studentAnswer, phoneNumber) => {
     // Save attempt to history
     student.history.push({
       question: lastQ.question,
-      studentAnswer: studentAnswer,
-      correctAnswer: lastQ.answer,
-      status: isCorrect ? "correct" : "incorrect"
+      studentAnswer: answerStr,
+      correctAnswer: correctStr,
+      status: isCorrect ? "correct" : "incorrect",
+      timestamp: new Date()
     });
 
-    // Generate next question
-    const nextQuestion = await generateMathQuestion(student.level);
-    student.currentQuestion = {
-      question: nextQuestion.question,
-      answer: nextQuestion.answer
-    };
-
+    // Update current question from AI response or generate new one
+    let nextQuestion;
+    if (aiResponse.question && aiResponse.correctAnswer) {
+      nextQuestion = {
+        question: aiResponse.question,
+        answer: aiResponse.correctAnswer
+      };
+    } else {
+      // Fallback: generate new question
+      const generatedQ = await generateMathQuestion(student.level);
+      nextQuestion = {
+        question: generatedQ.question,
+        answer: generatedQ.answer
+      };
+    }
+    
+    student.currentQuestion = nextQuestion;
     await student.save();
 
-    // Send response to student with emojis and encouragement
-    let message;
-    if (isCorrect) {
-      const encouragements = ["Great job!", "Excellent!", "Perfect!", "Amazing!", "Well done!", "Fantastic!"];
-      const randomEncouragement = encouragements[Math.floor(Math.random() * encouragements.length)];
-      message = `✅ ${randomEncouragement} ${aiResponse.feedback}\n\n🔢 Next: ${nextQuestion.question}`;
-    } else {
-      message = `❌ Not quite! The answer was ${lastQ.answer}. ${aiResponse.feedback}\n\n🔄 Try this: ${nextQuestion.question}`;
-    }
+    // Send response using AI-generated feedback
+    const message = aiResponse.feedback 
+      ? `${aiResponse.feedback}\n\n🔢 Next: ${nextQuestion.question}`
+      : isCorrect 
+        ? `✅ Correct! Well done! 🎉\n\n🔢 Next: ${nextQuestion.question}`
+        : `❌ The answer was ${correctStr}. Keep trying! 💪\n\n🔄 Try this: ${nextQuestion.question}`;
 
     await sendSMS(phoneNumber, message);
 

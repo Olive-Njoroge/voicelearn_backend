@@ -1,0 +1,10 @@
+
+=== MOCK SMS CONVERSATION LOG ===
+Started: 9/25/2025, 11:02:55 AM
+Phone: +254712345678
+===================================
+
+[11:03:00 AM] SMS TO +254712345678: Welcome to Math Buddy! 🎓 What's your name?
+[11:03:00 AM] SMS FROM +254712345678: Alice
+[11:03:02 AM] SMS TO +254712345678: Nice to meet you, Alice! 🌟 Let's start with some math: 2 - 2 = ?
+[11:03:02 AM] SMS FROM +254712345678: 7

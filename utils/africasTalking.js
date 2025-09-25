@@ -4,10 +4,10 @@ import dotenv from 'dotenv';
 // Ensure environment variables are loaded
 dotenv.config();
 
-// Initialize Africa's Talking
+// Initialize Africa's Talking (Sandbox mode)
 const africasTalking = AfricasTalking({
   apiKey: process.env.AT_API_KEY,
-  username: process.env.AT_USERNAME,
+  username: process.env.AT_USERNAME, // 'sandbox' for testing
 });
 
 const sms = africasTalking.SMS;
@@ -20,7 +20,7 @@ export const sendSMS = async (to, message) => {
     const options = {
       to: [to],
       message: truncatedMessage,
-      from: process.env.AT_USERNAME || null // Optional short code
+      from: process.env.AT_SHORTCODE // Use your sandbox shortcode 23604
     };
 
     const result = await sms.send(options);
