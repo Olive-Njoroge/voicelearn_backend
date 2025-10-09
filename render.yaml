@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: voicelearn-backend
+    env: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: AT_API_KEY
+        sync: false
+      - key: AT_USERNAME
+        sync: false
+      - key: AT_SHORTCODE
+        sync: false
+    healthCheckPath: /
+    autoDeploy: true
+    region: oregon
+    numInstances: 1
+    disk:
+      name: voicelearn-disk
+      mountPath: /opt/render/project/src
+      sizeGB: 1
